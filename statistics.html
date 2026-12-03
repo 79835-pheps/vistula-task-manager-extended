@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Task Statistics</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Task Statistics</h1>
+      <a class="nav-link" href="index.html">Back to Tasks</a>
+    </header>
+
+    <section class="card">
+      <div class="row" style="justify-content: space-between; align-items: center;">
+        <p><strong>Implemented by Student ID:</strong> 79835</p>
+        <button type="button" id="refresh-btn">Refresh Statistics</button>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div>Total Tasks</div>
+          <div class="stat-value" id="stat-total">0</div>
+        </div>
+        <div class="stat-box">
+          <div>Completed</div>
+          <div class="stat-value" id="stat-completed">0</div>
+        </div>
+        <div class="stat-box">
+          <div>Incomplete</div>
+          <div class="stat-value" id="stat-incomplete">0</div>
+        </div>
+        <div class="stat-box">
+          <div>Completion %</div>
+          <div class="stat-value" id="stat-percent">0%</div>
+        </div>
+      </div>
+
+      <h3>Tasks by Category</h3>
+      <ul id="category-stats">
+        <li>Loading...</li>
+      </ul>
+    </section>
+  </div>
+
+  <script>
+    async function loadStatistics() {
+      const cfgRes = await fetch("config.json");
+      const cfg = await cfgRes.json();
+
+      const headers = {
+        "apikey": cfg.supabaseAnonKey,
+        "Authorization": `Bearer ${cfg.supabaseAnonKey}`
+      };
+
+      const [catRes, taskRes] = await Promise.all([
+        fetch(`${cfg.supabaseUrl}/rest/v1/categories?select=*&order=id.asc`, { headers }), fetch(`${cfg.supabaseUrl}/rest/v1/tasks?select=*,categories(name)`, { headers })
+      ]);
+
+      const categories = await catRes.json();
+      const tasks = await taskRes.json();
+
+      const total = tasks.length;
+      const completed = tasks.filter(t => t.completed === true).length;
+      const incomplete = total - completed;
+      const percent = total === 0 ? 0 : ((completed / total) * 100).toFixed(1);
+
+      document.getElementById("stat-total").textContent = total;
+      document.getElementById("stat-completed").textContent = completed;
+      document.getElementById("stat-incomplete").textContent = incomplete;
+      document.getElementById("stat-percent").textContent = `${percent}\%`;  const listEl = document.getElementById("category-stats"); const items = categories.map(cat => { const count = tasks.filter(t => t.category_id === cat.id).length; return `<li><strong>${cat.name}:</strong> ${count}</li>`; });  const uncategorizedCount = tasks.filter(t => t.category_id === null).length; if (uncategorizedCount > 0) { items.push(`<li><strong>Uncategorized:</strong> ${uncategorizedCount}</li>`);
+      }
+
+      listEl.innerHTML = items.join("");
+    }
+
+    document.getElementById("refresh-btn").addEventListener("click", loadStatistics);
+    loadStatistics();
+  </script>
+</body>
+</html>
